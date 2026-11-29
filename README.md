@@ -1,56 +1,63 @@
 # Phishing Link Checker
 
-Paste a link and see warning signs of phishing: a model score for the site name plus plain-language rules. Web page, JSON API and command line. The link is **never opened** and **nothing is stored**.
+Paste a link and see warning signs of phishing, with reasons. Browser extension, web page, JSON API and command line. The link is **never opened** and **nothing is stored**. The extension runs the model on your device.
 
-This is a learning project. It misses many phishing links. A result with no warnings does **not** mean a link is safe.
+This is a learning project. It misses a large share of phishing links. A result with no warnings does **not** mean a link is safe.
 
 ## How it decides
 
-1. **A model scores the site name** (the registrable domain, such as `example.co.uk`). Logistic regression over character fragments of the name plus 8 simple numbers. It can show which fragments moved the score.
-2. **Written rules look at the whole link:** `@` tricks, bare IP numbers, brand names on unrelated sites, one-letter look-alikes, encoded look-alike characters, unusual ports, many subdomains, shorteners, shared hosting platforms, embedded redirect links, missing HTTPS.
-3. **Verdict:** "High risk", "Be careful" or "No strong signs of phishing". Rules can only raise it.
+1. **A model scores the site name** (the registrable domain, such as `example.co.uk`): logistic regression over character fragments plus 8 simple numbers.
+2. **Written rules look at the whole link:** `@` tricks, bare IP numbers, brand names on unrelated sites, one-letter look-alikes, encoded look-alike characters, unusual ports, many subdomains, shorteners, shared hosting, embedded redirect links, missing HTTPS.
+3. **Popular sites:** for the 10,000 most popular sites (and a few brands' own domains) the model score is not used. Rules still apply.
+4. **Verdict:** "High risk", "Be careful" or "No strong signs of phishing".
 
-Exception: for a short list of brands' own domains (in [`linkcheck/rules.py`](linkcheck/rules.py)) the model score is not used, because the training data holds almost no such names and the model misjudges them. The page says when this applies.
+## Results on a source the model never saw
 
-## The dataset has a trap
+Training: legitimate site names from the [Tranco](https://tranco-list.eu) ranking, phishing site names from [Phishing.Database](https://github.com/mitchellkrogza/Phishing.Database). Test: [PhiUSIIL](https://archive.ics.uci.edu/dataset/967/phiusiil+phishing+url+dataset), a separate dataset used for nothing else. One row per site. Thresholds were chosen on validation data from the training sources.
 
-The data is [PhiUSIIL](https://archive.ics.uci.edu/dataset/967/phiusiil+phishing+url+dataset). In it, every legitimate link looks like `https://www.<site>` with no path.
+Model alone ([`model/metrics.json`](model/metrics.json)):
 
-A one-line rule, "anything not shaped like that is phishing", scores **99.5% accuracy** on this data. That rule has learned how the data was collected and would flag nearly every real link with a path.
-
-So this project:
-
-- ignores the scheme, `www.`, subdomains and path in the model;
-- keeps one row per registrable domain, so no site is in both training and test data;
-- checks hand-picked well-known addresses for false alarms.
-
-Judging the whole host name instead scored higher on the test set (ROC AUC 0.91) but flagged 24 of 40 well-known addresses, including `mail.google.com` and `docs.github.com`.
-
-## Results
-
-Test set: 29,640 sites the model never saw, 9,871 of them phishing. All figures are in [`model/metrics.json`](model/metrics.json).
-
-At a 0.5 threshold:
-
-| Model | Accuracy | ROC AUC | Phishing caught | False alarms |
-|---|---|---|---|---|
-| Always "legitimate" | 66.7% | 0.500 | 0% | 0% |
-| Logistic regression, 8 numbers | 79.5% | 0.758 | 41.4% | 1.5% |
-| Gradient boosting, 8 numbers | 79.7% | 0.775 | 41.9% | 1.4% |
-| **Logistic regression, fragments + numbers (used)** | **86.0%** | **0.892** | **63.2%** | **2.6%** |
-
-At the thresholds the app uses (chosen on validation data):
-
-| Verdict level | Phishing caught | False alarms |
+| | Same sources, held-out sites | Unseen source |
 |---|---|---|
-| High risk | 57.5% | 0.9% |
-| Be careful or higher | 67.5% | 5.2% |
+| ROC AUC | 0.907 | **0.792** |
+| ROC AUC, 8 numbers only (baseline) | 0.779 | 0.669 |
+| High risk: phishing caught / false alarms | 59.8% / 1.1% | **47.5% / 1.2%** |
+| Be careful or higher | 69.9% / 5.1% | **55.6% / 7.2%** |
 
-These are the model's figures alone, without the written rules.
+Full app (model, rules and popularity list) on the unseen source ([`model/final_verdict.json`](model/final_verdict.json)):
 
-**Hand-picked addresses:** of 40 well-known legitimate ones, the model alone flags 17; the final verdict flags 4 (`github.com`, `gist.github.com`, `docs.github.com`, `irctc.co.in`). This list was looked at while designing the approach, so it is a smoke test, not an independent measure.
+| Verdict | Phishing caught | False alarms |
+|---|---|---|
+| High risk | 48.2% | 1.1% |
+| Be careful or higher | 56.5% | 6.7% |
 
-## Run it
+**In real browsing phishing is rare, so most warnings would be false.** With the model's "High risk" rates, if 1 link in 100 were phishing, about 29% of "High risk" results would be right; at 1 in 1,000, about 4%.
+
+The popularity list waves through 0.3% of the phishing sites in the unseen source (pages hosted on very popular services).
+
+## What did not work
+
+**1. A model that looked good only on its own data.** The first version trained and tested on PhiUSIIL and reported 0.9% and 5% false alarms. On a source it had not seen, the same thresholds gave **12% and 25%**. Testing on a held-out part of one source did not show this.
+
+**2. Reading whole links.** Using Common Crawl pages as legitimate examples, models scored 0.997 to 0.999 on held-out sites and then flagged about **97% of legitimate sites** from the unseen source, with or without paths: the sample covered only 5,400 sites, and they learned that anything else was phishing. See [`experiments/whole_link.py`](experiments/whole_link.py).
+
+**3. Shortcuts in a dataset.** In PhiUSIIL every legitimate link is `https://www.<site>` with no path. A one-line rule using only that scores 99.5% accuracy.
+
+The change that helped was many more legitimate site names (400,000), with the model kept to the site name. Its ranking quality on unseen data is about the same as the first version's (AUC 0.79 and 0.81, measured on different test sets, so only roughly comparable); what improved is that **its false-alarm rates hold up on a new source**.
+
+## Browser extension
+
+Works in Chrome and Edge. Nothing is sent anywhere.
+
+1. For the popularity list: `python -m linkcheck.popular` then `python -m linkcheck.export_extension`. Optional.
+2. Open `chrome://extensions`, turn on Developer mode, choose **Load unpacked**, pick the `extension` folder.
+3. Click the icon to check the current page, or right-click any link and choose **Check this link for phishing signs**.
+
+It asks for `activeTab` and `contextMenus` only: no access to your browsing history or page contents.
+
+A test checks that the extension and the Python code give the same site, verdict and warnings.
+
+## Run the web app
 
 Needs Python 3.12.
 
@@ -60,11 +67,7 @@ cd MLworkshopProj
 python -m venv .venv
 source .venv/bin/activate          # Windows PowerShell: .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-```
-
-Web page at http://127.0.0.1:5000:
-
-```bash
+python -m linkcheck.popular        # optional popularity list
 flask --app "linkcheck.web:create_app" run
 ```
 
@@ -80,7 +83,7 @@ API:
 curl -H "Content-Type: application/json" -d '{"url":"https://example.com"}' http://127.0.0.1:5000/api/check
 ```
 
-Docker:
+Docker (downloads the popularity list while building):
 
 ```bash
 docker build -t phishing-link-checker .
@@ -89,14 +92,14 @@ docker run --rm -p 8000:8000 phishing-link-checker
 
 ## Retrain
 
-Download the dataset zip from the UCI page above, extract the CSV, then:
+Download `top-1m.csv.zip` from Tranco, `phishing-links-ACTIVE.txt` from Phishing.Database and the CSV from the PhiUSIIL page, then:
 
 ```bash
-pip install -r requirements.txt
-python -m linkcheck.train path/to/PhiUSIIL_Phishing_URL_Dataset.csv
+python -m linkcheck.train --ranking top-1m.csv.zip --phishing phishing-links-ACTIVE.txt --external PhiUSIIL_Phishing_URL_Dataset.csv
+python -m linkcheck.export_extension
 ```
 
-This overwrites `model/model.joblib` and `model/metrics.json`. A `joblib` file can run code when loaded, so only load models you trained or trust.
+Both lists change daily, so a retrain gives slightly different figures. Hashes of the files used are in `model/metrics.json`. A `joblib` file can run code when loaded, so only load models you trained or trust.
 
 ## Tests
 
@@ -105,24 +108,27 @@ pip install -r requirements-dev.txt
 python -m pytest
 ```
 
+The extension comparison needs Node.js and is skipped without it.
+
 ## Limits
 
-- **Paths are not modelled.** A phishing page on an otherwise normal site passes.
-- **Hacked legitimate sites** and brand-new clean-looking domains pass.
-- No page content, certificate, domain age or reputation lookup.
+- Paths and page contents are not modelled. A phishing page on a normal-looking or hacked site passes.
+- No certificate, domain-age or reputation lookups.
+- "Popular" is not the same as "safe".
 - The brand list is short, and a brand word on an unrelated honest site raises a warning.
-- Phishing is about a third of the test set. In real browsing it is far rarer, so a larger share of warnings would be false alarms.
-- The data is from around 2023-2024. Phishing patterns change.
+- Training names carry noise: a popularity ranking contains some bad sites.
+- The data is a snapshot. Phishing changes.
 - No rate limiting; add it at the proxy or host if you deploy publicly.
 
 ## Origin
 
 The idea began as a two-person college workshop project. This is a new implementation written from scratch, with different data, model and code.
 
-## Data credit
+## Data and licences
 
-PhiUSIIL Phishing URL Dataset, Arvind Prasad and Shalini Chandra, UCI Machine Learning Repository, licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Paper: [doi:10.1016/j.cose.2023.103545](https://doi.org/10.1016/j.cose.2023.103545). The trained model in `model/` is derived from it. The dataset itself is not included here.
-
-## License
+- **Tranco** (Le Pochat et al., NDSS 2019) combines rankings under different licences, including non-commercial ones. The list itself is not in this repository. Treat the trained model as **non-commercial**.
+- **Phishing.Database** by Mitchell Krog and contributors, MIT licence.
+- **PhiUSIIL**, Arvind Prasad and Shalini Chandra, CC BY 4.0, [doi:10.1016/j.cose.2023.103545](https://doi.org/10.1016/j.cose.2023.103545). Used for testing.
+- **Public Suffix List** (in `extension/suffixes.json`), Mozilla Public License 2.0.
 
 Code: MIT, see [LICENSE](LICENSE).

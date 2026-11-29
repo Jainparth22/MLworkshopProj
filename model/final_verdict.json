@@ -1,0 +1,16 @@
+{
+  "phishing": {
+    "sites": 65625,
+    "high": 0.4824,
+    "caution_or_higher": 0.5649,
+    "treated_as_well_known": 0.0028
+  },
+  "legitimate": {
+    "sites": 132186,
+    "high": 0.0108,
+    "caution_or_higher": 0.0669,
+    "treated_as_well_known": 0.011
+  },
+  "well_known_addresses_flagged_in_final_verdict": [],
+  "note": "final verdict, model plus rules plus top-10,000 popularity list, on the unseen source"
+}

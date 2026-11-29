@@ -1,13 +1,16 @@
 import csv
+import io
 import socket
+import zipfile
 
 import pytest
 
+from linkcheck import popular
 from linkcheck.__main__ import main
 from linkcheck.features import ngram_text, numeric_values
 from linkcheck.model import check, decide
 from linkcheck.rules import warnings_for
-from linkcheck.train import split_by_site, train, unique_hosts
+from linkcheck.train import parse_all, train
 from linkcheck.urls import InvalidURL, parse
 from linkcheck.web import create_app
 
@@ -75,8 +78,8 @@ def test_verdict_rules():
     assert decide(0.5, t, True) == "high"
     assert decide(0.1, t, True) == "caution"
     assert decide(0.1, t, False) == "low"
-    assert decide(0.9, t, False, official=True) == "low"
-    assert decide(0.9, t, True, official=True) == "caution"
+    assert decide(0.9, t, False, well_known=True) == "low"
+    assert decide(0.9, t, True, well_known=True) == "caution"
 
 
 def test_committed_model_checks_links_without_any_network(no_network):
@@ -115,28 +118,51 @@ def test_command_line_exit_codes(capsys):
     assert main(["not a link"]) == 2
 
 
-def write_dataset(path):
-    with open(path, "w", encoding="utf-8", newline="") as handle:
+def test_one_row_per_site_and_only_web_addresses():
+    sites = parse_all(["https://a.site.com/x", "https://b.site.com/y", "ftp://other.com", "nonsense"])
+    assert list(sites) == ["site.com"]
+
+
+def write_sources(folder):
+    names = [f"good{i}site.com" for i in range(200)]
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("top-1m.csv", "".join(f"{i},{n}\n" for i, n in enumerate(names, 1)))
+    (folder / "ranking.zip").write_bytes(buffer.getvalue())
+    (folder / "phishing.txt").write_text(
+        "".join(f"http://login-{i}-verify.xyz/a\n" for i in range(200)) + "ftp://ignored.example/x\n")
+    with (folder / "external.csv").open("w", encoding="utf-8", newline="") as handle:
         writer = csv.writer(handle)
         writer.writerow(["URL", "label"])
-        for i in range(200):
+        for i in range(200, 260):
             writer.writerow([f"https://www.good{i}site.com", 1])
             writer.writerow([f"http://login-{i}-verify.xyz/a", 0])
-            writer.writerow([f"http://extra.good{i}site.com/b", 1])
+    return folder / "ranking.zip", folder / "phishing.txt", folder / "external.csv"
 
 
-def test_no_site_is_shared_between_splits(tmp_path):
-    rows = [(f"https://{sub}.site{i}.com", i % 2) for i in range(300) for sub in ("a", "b")]
-    urls, y, stats = unique_hosts(rows)
-    assert stats["unique_sites"] == 300
-    parts = [{urls[i].domain for i in index} for index in split_by_site(urls, y)]
-    assert not (parts[0] & parts[1]) and not (parts[0] & parts[2]) and not (parts[1] & parts[2])
+def test_training_tests_on_a_source_it_never_saw(tmp_path):
+    report = train(*write_sources(tmp_path), output=tmp_path / "model.joblib", max_features=2000)
+    assert (tmp_path / "model.joblib").exists()
+    unseen = report["unseen_source_test"]
+    assert unseen["phishing_sites"] == 60 and unseen["legitimate_sites"] == 60 and unseen["roc_auc"] > 0.95
+    assert report["split"]["train"] == 280
 
 
-def test_training_runs_end_to_end_with_phishing_as_positive(tmp_path):
-    data = tmp_path / "data.csv"
-    write_dataset(data)
-    report = train(data, output=tmp_path / "model.joblib", max_features=2000)
-    used = report["test_results_at_0.5"]["Logistic regression, n-grams + numbers (used)"]
-    assert used["roc_auc"] > 0.95 and (tmp_path / "model.joblib").exists()
-    assert report["split"]["test_phishing"] > 0
+def test_popular_sites_are_recognised_and_strong_warnings_still_apply(tmp_path, monkeypatch):
+    listing = tmp_path / "popular.txt"
+    listing.write_text("example.com\nqzxv-9913-login.top\n")
+    monkeypatch.setenv("LINKCHECK_POPULAR", str(listing))
+    popular.ranks.cache_clear()
+    try:
+        result = check("https://qzxv-9913-login.top/")
+        assert result["well_known_site"] and result["popularity_rank"] == 2 and result["verdict"] == "low"
+        assert check("https://google.com@qzxv-9913-login.top/")["verdict"] == "caution"
+    finally:
+        popular.ranks.cache_clear()
+
+
+def test_top_sites_reads_the_ranking_archive():
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("top-1m.csv", "1,google.com\n2,www.example.co.uk\n3,localhost\n4,third.org\n")
+    assert popular.top_sites(buffer.getvalue(), top=3) == ["google.com", "example.co.uk", "third.org"]

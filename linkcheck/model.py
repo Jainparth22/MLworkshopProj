@@ -7,7 +7,8 @@ import numpy as np
 from scipy import sparse
 
 from .features import NUMERIC, ngram_text, numeric_values
-from .rules import is_official, warnings_for
+from .popular import ranks
+from .rules import is_well_known, warnings_for
 from .urls import parse
 
 MODEL_PATH = Path(__file__).resolve().parent.parent / "model" / "model.joblib"
@@ -32,13 +33,12 @@ def load(path: str = str(MODEL_PATH)):
     return joblib.load(path)
 
 
-def decide(score: float, thresholds: dict, strong_warning: bool, official: bool = False) -> str:
+def decide(score: float, thresholds: dict, strong_warning: bool, well_known: bool = False) -> str:
     """
-    `official` means the site is on the short list of brands' own domains. The
-    model was trained on very few such names and misjudges them, so its score is
-    not used there. Strong warnings still apply.
+    For a well-known site the model score is not used: the model judges only how a
+    name looks, and popularity is better evidence. Strong warnings still apply.
     """
-    if official:
+    if well_known:
         return "caution" if strong_warning else "low"
     if score >= thresholds["high"] or (strong_warning and score >= thresholds["caution"]):
         return "high"
@@ -88,8 +88,8 @@ def check(raw_url: str) -> dict:
     row = design_matrix(bundle["vectorizer"], bundle["scaler"], [url])
     score = float(bundle["model"].predict_proba(row)[0, 1])
     warnings = warnings_for(url)
-    official = is_official(url)
-    verdict = decide(score, bundle["thresholds"], any(w.strong for w in warnings), official)
+    well_known = is_well_known(url)
+    verdict = decide(score, bundle["thresholds"], any(w.strong for w in warnings), well_known)
     raised, lowered = _reasons(bundle, url, row)
     return {
         "host": url.host,
@@ -97,7 +97,8 @@ def check(raw_url: str) -> dict:
         "verdict": verdict,
         "label": VERDICTS[verdict],
         "model_score": round(score, 3),
-        "official_domain": official,
+        "well_known_site": well_known,
+        "popularity_rank": ranks().get(url.domain),
         "warnings": [{"code": w.code, "message": w.message} for w in warnings],
         "raised_score": raised,
         "lowered_score": lowered,

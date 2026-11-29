@@ -29,7 +29,7 @@ def main(argv=None):
         print(f"{result['label']}: {raw}")
         for warning in result["warnings"]:
             print(f"  - {warning['message']}")
-        if not result["official_domain"]:
+        if not result["well_known_site"]:
             print(f"  model score {result['model_score']:.2f} for site '{result['site']}'")
     return worst  # 0 nothing found, 1 at least one link flagged, 2 bad input
 

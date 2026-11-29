@@ -1,10 +1,9 @@
 """
 Features computed from the registrable domain only, for example "example.co.uk".
 
-Scheme, "www.", subdomains and path are deliberately ignored. In the training
-data every legitimate link is "https://www.<site>" with no path, and almost no
-legitimate address has another subdomain. A model that saw those parts learned
-how the data was collected: it flagged mail.google.com and docs.github.com.
+Scheme, "www.", subdomains and path are deliberately ignored. Models that read
+more than the site name learned how each dataset was collected and failed badly
+on a source they had not seen (see experiments/whole_link.py and the README).
 Subdomains, paths and ports are covered by the written warnings instead.
 """
 import math

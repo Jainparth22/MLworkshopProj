@@ -2,6 +2,8 @@
 .github
 tests
 data
+extension
+experiments
 **/__pycache__
 .pytest_cache
 *.csv

@@ -7,6 +7,7 @@ redirect parameters, brand look-alikes). A warning can only raise the verdict.
 from typing import List, NamedTuple
 from urllib.parse import parse_qs
 
+from .popular import ranks
 from .urls import ParsedURL
 
 
@@ -52,8 +53,13 @@ def is_official(url: ParsedURL) -> bool:
     return any(url.domain in official for official in BRANDS.values())
 
 
+def is_well_known(url: ParsedURL) -> bool:
+    """A brand's own domain, or one of the most popular sites (if the list is installed)."""
+    return is_official(url) or url.domain in ranks()
+
+
 def _brand_warnings(url: ParsedURL) -> List[Warning_]:
-    if url.is_ip or is_official(url):
+    if url.is_ip or is_well_known(url):
         return []
     words = set(url.host.replace("-", ".").split("."))
     for brand in BRANDS:

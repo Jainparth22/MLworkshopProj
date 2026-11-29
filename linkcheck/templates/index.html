@@ -27,9 +27,9 @@
     <h2>{{ result.label }}</h2>
     <p>Site: <strong>{{ result.site }}</strong>{% if result.host != result.site %} (address: {{ result.host }}){% endif %}</p>
 
-    {% if result.official_domain %}
-    <p>This is on a short list of well-known brands' own domains, so the model score is not used.
-       Pages on such sites can still be made by other people.</p>
+    {% if result.well_known_site %}
+    <p>This is a well-known site{% if result.popularity_rank %} (popularity rank {{ result.popularity_rank }}){% endif %},
+       so the model score is not used. Pages on such sites can still be made by other people.</p>
     {% else %}
     <p>Model score: <strong>{{ (result.model_score * 100) | round | int }} / 100</strong>
        <span class="muted">(judged from the site name only; not a probability that this link is dangerous)</span></p>
@@ -42,7 +42,7 @@
     <p>No written warning sign matched.</p>
     {% endif %}
 
-    {% if not result.official_domain %}
+    {% if not result.well_known_site %}
     <details>
       <summary>What moved the model score</summary>
       <h3>Towards phishing</h3>

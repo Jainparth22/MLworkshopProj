@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Phishing Link Checker</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <h1>Phishing Link Checker</h1>
+  <form id="form">
+    <input id="link" type="text" maxlength="2048" autocomplete="off" spellcheck="false" aria-label="Link">
+    <button type="submit">Check</button>
+  </form>
+  <div id="result" aria-live="polite"></div>
+  <p class="note">Runs on your device. A result without warnings does not mean a link is safe.</p>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>
