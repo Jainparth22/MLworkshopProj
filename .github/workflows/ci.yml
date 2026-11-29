@@ -1,0 +1,25 @@
+name: CI
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest -q
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build -t phishing-link-checker .
+      - run: |
+          docker run -d --name app -p 8000:8000 phishing-link-checker
+          for i in $(seq 1 30); do curl -fsS http://localhost:8000/health && break; sleep 1; done
+          curl -fsS -H 'Content-Type: application/json' -d '{"url":"http://192.0.2.7/x"}' http://localhost:8000/api/check | grep -q '"verdict":"high"\|"verdict":"caution"'

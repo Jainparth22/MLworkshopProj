@@ -1,0 +1,114 @@
+{
+  "dataset": {
+    "name": "PhiUSIIL Phishing URL Dataset (UCI id 967), CC BY 4.0",
+    "sha256": "a236549cd369cd80bd478ff8e1779cbf44c58d5c3f79f7a51a1adbed7d06d1c6",
+    "rows": 235795,
+    "rejected": 8,
+    "conflicting_sites": 106,
+    "unique_sites": 197599
+  },
+  "split": {
+    "train": 138319,
+    "validation": 29640,
+    "test": 29640,
+    "test_phishing": 9871,
+    "unit": "one row per registrable domain, so no site is in two parts"
+  },
+  "versions": {
+    "python": "3.12.16",
+    "scikit_learn": "1.9.1"
+  },
+  "chosen_C": 1.0,
+  "test_results_at_0.5": {
+    "Always legitimate": {
+      "accuracy": 0.667,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "false_alarm_rate": 0.0,
+      "roc_auc": 0.5
+    },
+    "Logistic regression, 8 numbers": {
+      "accuracy": 0.7946,
+      "precision": 0.9302,
+      "recall": 0.4143,
+      "f1": 0.5733,
+      "false_alarm_rate": 0.0155,
+      "roc_auc": 0.7583
+    },
+    "Gradient boosting, 8 numbers": {
+      "accuracy": 0.7972,
+      "precision": 0.9364,
+      "recall": 0.4194,
+      "f1": 0.5793,
+      "false_alarm_rate": 0.0142,
+      "roc_auc": 0.7753
+    },
+    "Logistic regression, n-grams + numbers (used)": {
+      "accuracy": 0.8597,
+      "precision": 0.9227,
+      "recall": 0.6315,
+      "f1": 0.7499,
+      "false_alarm_rate": 0.0264,
+      "roc_auc": 0.8923
+    }
+  },
+  "thresholds": {
+    "high": 0.638,
+    "caution": 0.4108
+  },
+  "test_results_at_thresholds": {
+    "high": {
+      "accuracy": 0.8523,
+      "precision": 0.9693,
+      "recall": 0.5748,
+      "f1": 0.7217,
+      "false_alarm_rate": 0.0091,
+      "roc_auc": 0.8923
+    },
+    "caution": {
+      "accuracy": 0.8575,
+      "precision": 0.8673,
+      "recall": 0.6754,
+      "f1": 0.7594,
+      "false_alarm_rate": 0.0516,
+      "roc_auc": 0.8923
+    }
+  },
+  "shortcut_rule_on_raw_urls": {
+    "accuracy": 0.9954,
+    "precision": 1.0,
+    "recall": 0.9894,
+    "f1": 0.9947,
+    "false_alarm_rate": 0.0,
+    "roc_auc": 0.9947
+  },
+  "sanity_hosts": {
+    "total": 40,
+    "flagged_by_model_alone": [
+      "google.com",
+      "mail.google.com",
+      "docs.google.com",
+      "drive.google.com",
+      "accounts.google.com",
+      "github.com",
+      "gist.github.com",
+      "docs.github.com",
+      "amazon.in",
+      "aws.amazon.com",
+      "microsoft.com",
+      "login.microsoftonline.com",
+      "learn.microsoft.com",
+      "linkedin.com",
+      "netflix.com",
+      "onlinesbi.sbi",
+      "irctc.co.in"
+    ],
+    "flagged_in_final_verdict": {
+      "github.com": "caution",
+      "gist.github.com": "caution",
+      "docs.github.com": "caution",
+      "irctc.co.in": "caution"
+    }
+  }
+}

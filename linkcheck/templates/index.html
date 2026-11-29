@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Phishing Link Checker</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<main>
+  <h1>Phishing Link Checker</h1>
+  <p class="lead">Paste a link to see warning signs. The link is never opened and nothing is saved.</p>
+
+  <form method="post" action="/">
+    <label for="url">Link</label>
+    <div class="row">
+      <input id="url" name="url" type="text" value="{{ link }}" maxlength="2048" required
+             autocomplete="off" spellcheck="false" placeholder="https://example.com/page">
+      <button type="submit">Check</button>
+    </div>
+  </form>
+
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+
+  {% if result %}
+  <section class="result {{ result.verdict }}" aria-live="polite">
+    <h2>{{ result.label }}</h2>
+    <p>Site: <strong>{{ result.site }}</strong>{% if result.host != result.site %} (address: {{ result.host }}){% endif %}</p>
+
+    {% if result.official_domain %}
+    <p>This is on a short list of well-known brands' own domains, so the model score is not used.
+       Pages on such sites can still be made by other people.</p>
+    {% else %}
+    <p>Model score: <strong>{{ (result.model_score * 100) | round | int }} / 100</strong>
+       <span class="muted">(judged from the site name only; not a probability that this link is dangerous)</span></p>
+    {% endif %}
+
+    {% if result.warnings %}
+    <h3>Warning signs</h3>
+    <ul>{% for warning in result.warnings %}<li>{{ warning.message }}</li>{% endfor %}</ul>
+    {% else %}
+    <p>No written warning sign matched.</p>
+    {% endif %}
+
+    {% if not result.official_domain %}
+    <details>
+      <summary>What moved the model score</summary>
+      <h3>Towards phishing</h3>
+      <ul>{% for reason in result.raised_score %}<li>{{ reason }}</li>{% else %}<li>nothing</li>{% endfor %}</ul>
+      <h3>Towards legitimate</h3>
+      <ul>{% for reason in result.lowered_score %}<li>{{ reason }}</li>{% else %}<li>nothing</li>{% endfor %}</ul>
+    </details>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  <p class="note">A learning project. It misses many phishing links and sometimes warns about good ones.
+     A result without warnings does not mean a link is safe.</p>
+</main>
+</body>
+</html>
